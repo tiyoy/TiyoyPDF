@@ -27,7 +27,7 @@ npm run build
 
 The static output will be in the `out/` directory.
 
-> **Note:** The `postbuild` script automatically decompresses LibreOffice WASM `.gz` files in `out/libreoffice-wasm/` (e.g. `soffice.wasm.gz` → `soffice.wasm`). This ensures compatibility across all hosting platforms. See [LibreOffice WASM Architecture](#-libreoffice-wasm-architecture) for details.
+> **Note:** The `postbuild` script automatically decompresses LibreOffice WASM `.gz` files in `out/libreoffice-wasm/` (e.g. `soffice.wasm.gz` → `soffice.wasm`). This ensures compatibility across all hosting platforms. The compressed `.gz` copies are then removed from `out/` because the browser only requests the decompressed files (and their `.part_*` chunks); keeping both would double the deployed size of LibreOffice WASM. See [LibreOffice WASM Architecture](#-libreoffice-wasm-architecture) for details.
 
 ## 🚀 Deployment Options
 
@@ -49,6 +49,57 @@ Configuration is already set in `vercel.json` with:
 - Cross-Origin isolation headers (COOP/COEP/CORP) for SharedArrayBuffer support
 - Cache headers for static assets
 - WASM MIME type configuration
+
+#### Deployment storage (why it grows on every push)
+
+Vercel stores a **complete copy of the build output for every deployment**, and
+all of them count against the project's deployment storage. This project is a
+static export of 18 locales × ~133 tool pages, so one build produces ~1.5 GB of
+files. Five deployments therefore reach roughly 7 GB.
+
+There is no setting that makes Vercel share files between deployments, so the
+storage is kept under control with two things:
+
+1. **Smaller output.** `postbuild` drops the redundant LibreOffice `.gz`
+   copies from `out/` (only the decompressed `.bin` files and their chunks are
+   served), which removes ~74 MB per deployment.
+2. **Pruning old deployments.** Delete the oldest deployments after each
+   release, keeping only the newest ones.
+
+Run the pruning script manually:
+
+```bash
+# Dry run: shows what would be deleted
+VERCEL_TOKEN=... VERCEL_PROJECT_ID=... npm run deploy:prune
+
+# Keep only the 3 newest deployments
+VERCEL_TOKEN=... VERCEL_PROJECT_ID=... npm run deploy:prune -- --keep=3 --yes
+```
+
+Environment variables:
+
+| Variable | Required | Description |
+|---|---|---|
+| `VERCEL_TOKEN` | yes | Token from https://vercel.com/account/tokens |
+| `VERCEL_PROJECT_ID` | yes | Project Settings → General → Project ID |
+| `VERCEL_TEAM_ID` | for teams | Team Settings → Team ID |
+| `VERCEL_PROJECT` | alternative | Project name, used when the ID is not set |
+
+For automatic pruning, add `VERCEL_TOKEN`, `VERCEL_PROJECT_ID` and (for teams)
+`VERCEL_TEAM_ID` as GitHub Actions secrets. The `vercel-prune.yml` workflow then
+runs every Monday and can also be triggered manually (`keep` = number of
+deployments to retain, `apply` = `yes` to delete).
+
+> ⚠️ Deleting a deployment also removes its preview URL and its build files, so
+> it can no longer be rolled back to or promoted. Old deployments are deleted
+> oldest-first; the newest `keep` deployments (including the current production
+> one) are never touched.
+
+> 💡 If storage is still too high with a small `keep` value, the largest
+> remaining contributor is the per-page payload: the root locale layout passes
+> the entire `messages/<locale>.json` catalog to `NextIntlClientProvider`, so
+> every page embeds it twice (HTML + `.txt` RSC payload). Splitting messages per
+> route is the next size optimization.
 
 ---
 

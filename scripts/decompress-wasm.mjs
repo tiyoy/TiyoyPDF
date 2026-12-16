@@ -13,7 +13,7 @@
  * - GitHub Pages: Serves decompressed originals (but lacks COOP/COEP headers)
  */
 
-import { createReadStream, createWriteStream, readdirSync, existsSync, statSync } from 'fs';
+import { createReadStream, createWriteStream, readdirSync, existsSync, statSync, unlinkSync } from 'fs';
 import { join } from 'path';
 import { createGunzip } from 'zlib';
 import { pipeline } from 'stream/promises';
@@ -39,6 +39,48 @@ async function decompressFile(gzPath, outPath) {
     await pipeline(source, gunzip, destination);
 }
 
+/**
+ * Remove the compressed originals (and any previously generated chunks of them)
+ * from the output directory.
+ *
+ * The app always requests the decompressed names (soffice.wasm.bin /
+ * soffice.data.bin), plus their `.part_*` chunks. Keeping the `.bin.gz` copies
+ * in `out/` only bloats the uploaded deployment (Vercel/Netlify/Cloudflare keep
+ * a full copy of every deployment), so they are dropped here. `public/` keeps
+ * the `.gz` sources for Git and Docker/Nginx builds.
+ */
+function removeCompressedArtifacts(gzPath) {
+    const targets = [gzPath, `${gzPath}.manifest.json`];
+
+    try {
+        const dir = join(gzPath, '..');
+        const gzName = gzPath.split(/[\\/]/).pop();
+        for (const entry of readdirSync(dir)) {
+            if (entry.startsWith(`${gzName}.part_`)) {
+                targets.push(join(dir, entry));
+            }
+        }
+    } catch {
+        // Directory listing is best-effort.
+    }
+
+    let freedBytes = 0;
+    for (const target of targets) {
+        try {
+            if (existsSync(target)) {
+                freedBytes += statSync(target).size;
+                unlinkSync(target);
+            }
+        } catch (err) {
+            console.warn(`[postbuild]   Could not remove ${target}:`, err.message);
+        }
+    }
+
+    if (freedBytes > 0) {
+        console.log(`[postbuild]   Removed ${(freedBytes / 1024 / 1024).toFixed(1)}MB of unused .gz output.`);
+    }
+}
+
 async function main() {
     if (process.env.DOCKER_BUILD === 'true') {
         console.log('[postbuild] DOCKER_BUILD detected, skipping decompression.');
@@ -57,6 +99,8 @@ async function main() {
         return;
     }
 
+    const isPublicTarget = targetArg === 'public';
+
     console.log(`[postbuild] Decompressing ${files.length} WASM .gz file(s)...`);
 
     for (const gzFile of files) {
@@ -70,24 +114,29 @@ async function main() {
         const outPath = join(WASM_DIR, outFile);
 
         // Skip if already decompressed
-        if (existsSync(outPath)) {
-            const gzStat = statSync(gzPath);
-            const outStat = statSync(outPath);
+        const alreadyDecompressed =
+            existsSync(outPath) &&
             // If decompressed file is larger than gz, it's likely already good
-            if (outStat.size > gzStat.size) {
-                console.log(`[postbuild]   ${outFile} already exists (${(outStat.size / 1024 / 1024).toFixed(1)}MB), skipping.`);
-                continue;
+            statSync(outPath).size > statSync(gzPath).size;
+
+        if (alreadyDecompressed) {
+            console.log(`[postbuild]   ${outFile} already exists (${(statSync(outPath).size / 1024 / 1024).toFixed(1)}MB), skipping.`);
+        } else {
+            try {
+                const gzStat = statSync(gzPath);
+                console.log(`[postbuild]   Decompressing ${gzFile} (${(gzStat.size / 1024 / 1024).toFixed(1)}MB)...`);
+                await decompressFile(gzPath, outPath);
+                const outStat = statSync(outPath);
+                console.log(`[postbuild]   → ${outFile} (${(outStat.size / 1024 / 1024).toFixed(1)}MB)`);
+            } catch (err) {
+                console.error(`[postbuild]   Failed to decompress ${gzFile}:`, err.message);
             }
         }
 
-        try {
-            const gzStat = statSync(gzPath);
-            console.log(`[postbuild]   Decompressing ${gzFile} (${(gzStat.size / 1024 / 1024).toFixed(1)}MB)...`);
-            await decompressFile(gzPath, outPath);
-            const outStat = statSync(outPath);
-            console.log(`[postbuild]   → ${outFile} (${(outStat.size / 1024 / 1024).toFixed(1)}MB)`);
-        } catch (err) {
-            console.error(`[postbuild]   Failed to decompress ${gzFile}:`, err.message);
+        // The build output is uploaded as-is on every deploy; only keep the
+        // files that the browser actually requests.
+        if (!isPublicTarget && existsSync(outPath)) {
+            removeCompressedArtifacts(gzPath);
         }
     }
 
