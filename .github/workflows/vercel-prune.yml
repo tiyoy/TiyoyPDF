@@ -6,10 +6,12 @@ on:
       keep:
         description: "Number of newest deployments to keep"
         required: true
+        type: string
         default: "3"
       apply:
         description: "Type yes to actually delete deployments"
         required: true
+        type: string
         default: "no"
   schedule:
     - cron: "0 4 * * 1"

@@ -84,5 +84,5 @@ export default function manifest(): MetadataRoute.Manifest {
         launch_type: 'single-client',
       },
     ],
-  } as MetadataRoute.Manifest;
+  } as unknown as MetadataRoute.Manifest;
 }
