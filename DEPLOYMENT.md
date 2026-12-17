@@ -31,7 +31,14 @@ The static output will be in the `out/` directory.
 
 ## 🚀 Deployment Options
 
-### 1. Vercel (Recommended)
+### 1. Vercel (retired — kept for reference)
+
+> **This project is deployed on Cloudflare now.** The Vercel project has been
+> deleted, so the `VERCEL_*` GitHub Actions secrets and the
+> `vercel-prune.yml` workflow are no longer needed. Revoke the API token at
+> https://vercel.com/account/tokens and remove the repository secrets under
+> GitHub → Settings → Secrets and variables → Actions. This section documents
+> the previous setup and the storage problem it caused.
 
 **Automatic Deployment:**
 1. Push your code to GitHub
