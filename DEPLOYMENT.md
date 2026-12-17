@@ -54,17 +54,19 @@ Configuration is already set in `vercel.json` with:
 
 Vercel stores a **complete copy of the build output for every deployment**, and
 all of them count against the project's deployment storage. This project is a
-static export of 18 locales × ~133 tool pages, so one build produces ~1.5 GB of
-files. Five deployments therefore reach roughly 7 GB.
+static export of 18 locales × ~133 tool pages, so one build produces ~1.45 GB of
+files. Seven deployments therefore reach roughly 9.5 GB.
 
 There is no setting that makes Vercel share files between deployments, so the
-storage is kept under control with two things:
+storage is kept under control with three things:
 
 1. **Smaller output.** `postbuild` drops the redundant LibreOffice `.gz`
-   copies from `out/` (only the decompressed `.bin` files and their chunks are
-   served), which removes ~74 MB per deployment.
+   copies and the `*.map` source maps from `out/`, and prints a size report
+   (`[clean-output] Deployment output: …`) so regressions are visible.
 2. **Pruning old deployments.** Delete the oldest deployments after each
    release, keeping only the newest ones.
+3. **Daily pruning.** With ~1.45 GB per deployment, even a kept deployment is
+   expensive; the workflow runs daily instead of weekly.
 
 Run the pruning script manually:
 
@@ -72,8 +74,8 @@ Run the pruning script manually:
 # Dry run: shows what would be deleted
 VERCEL_TOKEN=... VERCEL_PROJECT_ID=... npm run deploy:prune
 
-# Keep only the 3 newest deployments
-VERCEL_TOKEN=... VERCEL_PROJECT_ID=... npm run deploy:prune -- --keep=3 --yes
+# Keep only the 2 newest deployments (≈3 GB after cleanup)
+VERCEL_TOKEN=... VERCEL_PROJECT_ID=... npm run deploy:prune -- --keep=2 --yes
 ```
 
 Environment variables:
@@ -87,13 +89,20 @@ Environment variables:
 
 For automatic pruning, add `VERCEL_TOKEN`, `VERCEL_PROJECT_ID` and (for teams)
 `VERCEL_TEAM_ID` as GitHub Actions secrets. The `vercel-prune.yml` workflow then
-runs every Monday and can also be triggered manually (`keep` = number of
-deployments to retain, `apply` = `yes` to delete).
+runs **daily** and can also be triggered manually (`keep` = number of deployments
+to retain, `apply` = `yes` to delete).
 
 > ⚠️ Deleting a deployment also removes its preview URL and its build files, so
 > it can no longer be rolled back to or promoted. Old deployments are deleted
 > oldest-first; the newest `keep` deployments (including the current production
 > one) are never touched.
+
+> 💡 **Alternative hosting.** Vercel's per-deployment storage model is a poor fit
+> for a ~1.4 GB static export. Cloudflare Pages does not bill deployment storage
+> (20,000 files per deployment, 25 MB per file — already handled by
+> `scripts/chunk-assets.mjs`) and Netlify has no per-deployment storage quota.
+> If reducing the build below Vercel's limit is not enough, serving the same
+> `out/` from Cloudflare Pages removes the storage problem entirely.
 
 > 💡 If storage is still too high with a small `keep` value, the largest
 > remaining contributor is the per-page payload: the root locale layout passes
