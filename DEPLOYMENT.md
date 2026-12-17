@@ -160,10 +160,19 @@ Import a Git repository** creates a Worker (Workers Builds) and requires a deplo
 command. That flow is fine for this project as long as `wrangler.jsonc` exists:
 
 - Build command: `npm run build`
-- Build output directory: `out`
 - Deploy command: `npx wrangler deploy`
-- Environment variable: `NODE_VERSION=22`
+- Preview command: `npx wrangler versions upload` (do **not** use
+  `npx wrangler deploy` here, it would overwrite production)
 - URL: `https://<project>.<subdomain>.workers.dev` (no custom domain required)
+
+Workers Builds has **no "build output directory" setting** — that is a Pages-only
+field. The output location comes from `wrangler.jsonc`
+(`assets.directory: "./out"`). The Worker name in the dashboard must match
+`name` in `wrangler.jsonc` (`tiyoypdf`).
+
+Node version is configured in **Settings → Build → Build variables and secrets**
+(not on the Create screen): add `NODE_VERSION = 22`. `NEXT_PUBLIC_*` variables
+also go there if needed at build time.
 
 Pages is still available if preferred, but it must be created outside that
 "Create" flow, for example via CLI:
