@@ -1,0 +1,6 @@
+# Cloudflare Pages rewrites (equivalent to the `rewrites` in vercel.json).
+#
+# `200` means "rewrite": the URL stays the same while the platform serves the
+# directory index. Custom domain is not required for these rules.
+/pdfjs-annotation-viewer/web/viewer.html  /pdfjs-annotation-viewer/web/viewer/  200
+/pdfjs-viewer/viewer.html                 /pdfjs-viewer/viewer/                 200

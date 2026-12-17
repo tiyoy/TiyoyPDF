@@ -156,7 +156,9 @@ TiyoyPDF uses a custom asset chunking mechanism to bypass the 25 MiB file size l
 2. Build settings:
    - Build command: `npm run build`
    - Build output directory: `out`
-   - Node version: 20
+   - Node version: 22 (`NODE_VERSION=22`)
+3. No custom domain is required; the project is reachable at
+   `https://<project>.pages.dev`.
 
 **Manual Deployment:**
 ```bash
@@ -164,6 +166,57 @@ npm install -g wrangler
 npm run build
 wrangler pages deploy out
 ```
+
+#### Migrating from Vercel (recommended for this project)
+
+Vercel bills storage for every retained deployment (~1.45 GB each), while
+Cloudflare Pages does not bill deployment storage. The static export already
+fits Cloudflare's limits: check the numbers in every build log:
+
+```
+[cf-limits] 6524 files · 1456MB total (limits: 20000 files, 25MiB/file)
+```
+
+`scripts/check-cloudflare-limits.mjs` runs in `postbuild` and fails the build
+on Cloudflare (`CF_PAGES=1`) if a file exceeds 25 MiB or the deployment exceeds
+20,000 files.
+
+Migration steps:
+
+1. Cloudflare dashboard → **Workers & Pages** → **Create** → **Pages** →
+   **Connect to Git** → pick this repository.
+2. Framework preset: **Next.js (Static HTML Export)**. Build command
+   `npm run build`, output directory `out`, environment variable
+   `NODE_VERSION=22`.
+3. **Hentikan deployment baru di Vercel** selama masa uji: Project Settings →
+   Git → **Disconnect**. Deployment yang sudah ada tetap online, tetapi
+   storage berhenti bertambah.
+4. Deploy ke Cloudflare, lalu verifikasi sebelum menyentuh Vercel:
+   - [ ] `/en/tools/merge-pdf/` dan beberapa locale lain (18 locale) terbuka.
+   - [ ] `crossOriginIsolated === true` di console (header COOP/COEP dari `_headers`).
+   - [ ] Konversi Word → PDF (LibreOffice WASM) berjalan.
+   - [ ] Tool berbasis PyMuPDF (compress, deskew, PDF/A) berjalan.
+   - [ ] `/libreoffice-wasm/soffice.wasm.bin.manifest.json` dan `.part_0` → 200.
+   - [ ] `Content-Type: application/wasm` untuk file `.wasm`.
+   - [ ] `/pdfjs-viewer/viewer.html` dan `/pdfjs-annotation-viewer/web/viewer.html`
+         (rewrite dari `public/_redirects`).
+   - [ ] PWA/service worker mendaftar.
+5. Setelah stabil beberapa hari, hapus project Vercel (Project Settings →
+   Advanced → Delete Project). Ini juga menghapus seluruh deployment lama,
+   sehingga deployment storage langsung menjadi 0.
+6. Bersihkan sisa konfigurasi Vercel:
+   - Hapus secret `VERCEL_TOKEN`, `VERCEL_PROJECT_ID`, `VERCEL_TEAM_ID` di
+     GitHub (Settings → Secrets and variables → Actions).
+   - Hapus `.github/workflows/vercel-prune.yml` (tidak diperlukan lagi).
+   - `vercel.json` boleh dibiarkan sebagai referensi, atau dihapus.
+
+> ⚠️ URL `*.vercel.app` akan mati setelah project dihapus. Tanpa custom domain,
+> alamat baru adalah `https://<project>.pages.dev`; perbarui tautan/README yang
+> masih menunjuk ke Vercel.
+
+> 💡 Preview deployment Cloudflare juga memakai kuota build (500 build/bulan).
+> Matikan preview untuk branch yang tidak perlu di **Settings → Builds &
+> deployments → Preview deployments**.
 
 ---
 

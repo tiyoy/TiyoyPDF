@@ -16,7 +16,7 @@
     "test:coverage": "vitest run --coverage",
     "predev": "node scripts/decompress-wasm.mjs public && node scripts/ensure-pdfjs-viewer-js.js public",
     "postinstall": "node scripts/sync-pdfjs-workers.js && node scripts/decompress-wasm.mjs public && node scripts/ensure-pdfjs-viewer-js.js public",
-    "postbuild": "node scripts/decompress-wasm.mjs && node scripts/chunk-assets.mjs && node scripts/ensure-pdfjs-viewer-js.js out && node scripts/clean-output.mjs",
+    "postbuild": "node scripts/decompress-wasm.mjs && node scripts/chunk-assets.mjs && node scripts/ensure-pdfjs-viewer-js.js out && node scripts/clean-output.mjs && node scripts/check-cloudflare-limits.mjs",
     "deploy:prune": "node scripts/prune-vercel-deployments.mjs"
   },
   "dependencies": {

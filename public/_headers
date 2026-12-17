@@ -68,10 +68,32 @@
 
 # PDF.js and worker files
 /workers/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=0, must-revalidate
+  Cross-Origin-Resource-Policy: cross-origin
 
 /pdfjs-viewer/*
   Cache-Control: public, max-age=31536000, immutable
+  Cross-Origin-Resource-Policy: cross-origin
+
+/pdfjs-annotation-viewer/*
+  Cache-Control: public, max-age=31536000, immutable
+  Cross-Origin-Resource-Policy: cross-origin
+
+# Next.js hashed assets
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
+  Cross-Origin-Resource-Policy: cross-origin
+
+# Fonts (self-hosted)
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+  Cross-Origin-Resource-Policy: cross-origin
+
+# Pyodide / PyMuPDF assets are cached by the service worker, keep them
+# revalidating so a new build is picked up.
+/pymupdf-wasm/*
+  Cache-Control: public, max-age=0, must-revalidate
+  Cross-Origin-Resource-Policy: cross-origin
 
 # JSON files (translations, etc.)
 /*.json
