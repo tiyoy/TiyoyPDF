@@ -336,7 +336,7 @@ TiyoyPDF is configured for static export (`output: 'export'`), which means it ca
 2. **Deploy to your preferred platform:**
    - **Cloudflare (Recommended)**: `wrangler deploy` — live at https://tiyoypdf.tiyoy060.workers.dev
    - **Netlify**: `netlify deploy --prod --dir=out`
-   - **GitHub Pages**: Push to `main` branch (uses GitHub Actions)
+   - **GitHub Pages**: Manual run of the "Deploy to GitHub Pages" workflow (fallback; no WASM document conversion there)
    - **Docker + Nginx**: `docker compose --profile prod up --build`
 
 ### Deployment Files Included
@@ -347,7 +347,7 @@ TiyoyPDF is configured for static export (`output: 'export'`), which means it ca
 | `public/_headers` | Cloudflare / Netlify (security + cache headers) |
 | `public/_redirects` | Cloudflare (viewer rewrites) |
 | `netlify.toml` | Netlify |
-| `.github/workflows/deploy.yml` | GitHub Pages |
+| `.github/workflows/deploy.yml` | GitHub Pages (manual fallback) |
 | `docker-compose.yml` + `nginx.conf` | Docker / Self-hosted |
 | `.htaccess` | Apache |
 

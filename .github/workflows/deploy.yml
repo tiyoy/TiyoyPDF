@@ -1,14 +1,14 @@
-# GitHub Actions workflow for automatic deployment to GitHub Pages
-# Triggers on push to main branch
-# Builds the project and deploys the static export to GitHub Pages
+# GitHub Actions workflow for manual deployment to GitHub Pages.
+#
+# Production runs on Cloudflare Workers (https://tiyoypdf.tiyoy060.workers.dev).
+# GitHub Pages is kept as a manual fallback only: it cannot serve the COOP/COEP
+# headers required by LibreOffice WASM, so the Office conversion tools do not
+# work there. Run this workflow from the Actions tab when needed.
 
 name: Deploy to GitHub Pages
 
 on:
-  push:
-    branches:
-      - main
-  # Allow manual trigger
+  # Manual trigger only — production deploys via Cloudflare on push to main.
   workflow_dispatch:
 
 # Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages

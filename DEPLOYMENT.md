@@ -135,22 +135,16 @@ netlify deploy --prod --dir=out
 
 ---
 
-### 3. GitHub Pages
+### 3. GitHub Pages (manual fallback)
 
-> ⚠️ **Limitation:** GitHub Pages does **not** support custom response headers. This means `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` headers cannot be set, so `SharedArrayBuffer` will be unavailable. **Document conversion tools (Word/Excel/PPT/RTF to PDF) that rely on LibreOffice WASM will not work on GitHub Pages.** All other PDF tools (merge, split, compress, etc.) work fine. Use Vercel, Netlify, Cloudflare Pages, or Docker+Nginx for full feature support.
-
-**Automatic Deployment:**
-1. Enable GitHub Pages in repository settings
-2. Set source to "GitHub Actions"
-3. Push to `main` branch - workflow deploys automatically
+> ⚠️ **Limitation:** GitHub Pages does **not** support custom response headers. This means `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` headers cannot be set, so `SharedArrayBuffer` will be unavailable. **Document conversion tools (Word/Excel/PPT/RTF to PDF) that rely on LibreOffice WASM will not work on GitHub Pages.** All other PDF tools (merge, split, compress, etc.) work fine. Production runs on Cloudflare Workers; GitHub Pages is kept only as a manual fallback.
 
 **Manual Deployment:**
-```bash
-npm run build
-# Push the out/ directory to gh-pages branch
-```
+1. Enable GitHub Pages in repository settings and set source to "GitHub Actions".
+2. GitHub → **Actions** → **Deploy to GitHub Pages** → **Run workflow**.
 
-The `.github/workflows/deploy.yml` workflow handles automatic deployment.
+The `.github/workflows/deploy.yml` workflow no longer runs on push (production
+deploys via Cloudflare), so it never competes with the Worker deployment.
 
 ---
 
