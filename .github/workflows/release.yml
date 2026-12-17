@@ -1,6 +1,7 @@
-# GitHub Actions workflow for automatic build and release
-# Triggers on push to main branch
-# Builds the project, creates a zip package, and publishes to GitHub Releases
+# GitHub Actions workflow for building release artifacts
+# Triggered when the "Build Tauri" workflow completes (now only on version tags
+# or manual runs), or started manually.
+# Builds the static export, packages it, and publishes a GitHub Release.
 
 name: Build and Release
 
@@ -9,8 +10,6 @@ on:
     workflows: ["Build Tauri"]
     types:
       - completed
-    branches:
-      - main
   workflow_dispatch:
 
 # Prevent concurrent builds
@@ -24,7 +23,7 @@ env:
 jobs:
   build-and-release:
     runs-on: ubuntu-latest
-    if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     
     permissions:
       contents: write  # Required for creating releases
@@ -34,6 +33,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
+          # Match the commit that "Build Tauri" built (tag builds). Falls back
+          # to the current ref for manual runs.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           fetch-depth: 0  # Fetch all history for proper versioning
 
       # Setup Node.js environment

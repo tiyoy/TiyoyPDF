@@ -1,10 +1,11 @@
 name: Build Tauri
 
 on:
+  # Build desktop bundles only for version tags or manual runs. Push-to-main
+  # builds were disabled to keep CI fast; run this workflow manually when a
+  # desktop build is needed without cutting a release.
   push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+    tags: ['v*.*.*']
   workflow_dispatch:
 
 env:

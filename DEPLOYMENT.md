@@ -792,14 +792,26 @@ npm run build
 
 ## 🔄 Continuous Deployment
 
-The project includes:
-- **GitHub Actions workflow** (`.github/workflows/release.yml`) - Creates releases on push to main
-- **GitHub Actions workflow** (`.github/workflows/deploy.yml`) - Deploys to GitHub Pages
-- **Netlify configuration** (`netlify.toml`)
-- **Vercel configuration** (`vercel.json`)
-- **Docker Compose** (`docker-compose.yml`) + Nginx (`nginx.conf`)
+Production deploys automatically from **Cloudflare Workers Builds** on push to
+`main`. The other workflows are opt-in:
 
-Push to `main` branch to trigger automatic deployment.
+- **`release.yml`** — builds the static ZIP and GitHub Release when
+  `Build Tauri` completes (version tags or manual runs). Also runnable manually.
+- **`build-tauri.yml`** — builds macOS/Windows/Linux desktop bundles on version
+  tags (`v*.*.*`) or manual runs only.
+- **`deploy.yml`** — manual GitHub Pages fallback (no WASM document conversion
+  there, because GitHub Pages cannot send COOP/COEP headers).
+- **`docker-publish.yml`** — publishes Docker images on version tags or manual
+  runs only.
+- **Netlify configuration** (`netlify.toml`), **Docker Compose**
+  (`docker-compose.yml`) + Nginx (`nginx.conf`), and `.htaccess` remain as
+  alternative self-hosted setups. `vercel.json` is kept for reference only.
+
+Create a version tag to cut desktop binaries, Docker images, and a release:
+
+```bash
+git tag v1.0.0 && git push origin v1.0.0
+```
 
 ---
 
