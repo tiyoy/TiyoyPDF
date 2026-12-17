@@ -12,7 +12,7 @@ on:
   # the current default branch.
   push:
     tags:
-      - 'v*.*.*'
+      - "v*.*.*"
   # Allow manual trigger
   workflow_dispatch:
 
@@ -21,6 +21,9 @@ env:
   REGISTRY: ghcr.io
   # Docker image names must be lowercase
   IMAGE_NAME: ${{ github.repository_owner }}/${{ github.event.repository.name }}
+  # Declared here so GitHub Actions can validate env context access. The Prepare
+  # environment step replaces this with the lowercase value for later steps.
+  IMAGE_NAME_LOWER: ${{ github.repository_owner }}/${{ github.event.repository.name }}
 
 jobs:
   # ============================================================================
@@ -28,10 +31,10 @@ jobs:
   # ============================================================================
   build:
     runs-on: ${{ matrix.runner }}
-    
+
     outputs:
       image-digest: ${{ steps.build.outputs.digest }}
-    
+
     strategy:
       fail-fast: false
       matrix:
@@ -40,11 +43,11 @@ jobs:
             runner: ubuntu-latest
           - platform: linux/arm64
             runner: ubuntu-24.04-arm
-    
+
     permissions:
       contents: read
       packages: write
-      
+
     steps:
       - name: Prepare environment
         run: |
@@ -92,8 +95,8 @@ jobs:
           build-args: |
             APP_VERSION=${{ steps.version.outputs.version }}
           outputs: type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE_NAME_LOWER }},push-by-digest=true,name-canonical=true,push=${{ github.event_name != 'pull_request' }}
-          cache-from: type=gha,scope=build-${{ env.PLATFORM_PAIR }}
-          cache-to: type=gha,mode=max,scope=build-${{ env.PLATFORM_PAIR }}
+          cache-from: type=gha,scope=build-${{ matrix.platform }}
+          cache-to: type=gha,mode=max,scope=build-${{ matrix.platform }}
 
       - name: Export digest
         if: github.event_name != 'pull_request'
@@ -106,7 +109,7 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
-          name: digests-${{ env.PLATFORM_PAIR }}
+          name: digests-${{ matrix.runner }}
           path: /tmp/digests/*
           if-no-files-found: error
           retention-days: 1
@@ -118,12 +121,12 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name != 'pull_request'
     needs: build
-    
+
     permissions:
       contents: read
       packages: write
       actions: read
-      
+
     steps:
       - name: Prepare environment
         run: |

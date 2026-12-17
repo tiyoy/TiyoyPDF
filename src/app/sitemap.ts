@@ -9,9 +9,21 @@ import { MetadataRoute } from 'next';
 import { siteConfig } from '@/config/site';
 import { locales, type Locale } from '@/lib/i18n/config';
 import { getAllTools } from '@/config/tools';
+import { getBasePath } from '@/lib/utils/path';
 
 // Required for static export
 export const dynamic = 'force-static';
+
+const basePath = getBasePath();
+
+/**
+ * Canonical URLs use a trailing slash (trailingSlash: true), so the sitemap
+ * must match to avoid duplicate-URL signals.
+ */
+function absoluteUrl(path: string): string {
+  const normalized = path.endsWith('/') ? path : `${path}/`;
+  return `${siteConfig.url}${basePath}${normalized}`;
+}
 
 /**
  * Priority values for different page types
@@ -54,7 +66,7 @@ function generateLocaleEntries(locale: Locale, lastModified: Date): MetadataRout
   // Add static pages
   for (const page of STATIC_PAGES) {
     entries.push({
-      url: `${siteConfig.url}/${locale}${page.path}`,
+      url: absoluteUrl(`/${locale}${page.path}`),
       lastModified,
       changeFrequency: page.changeFrequency as 'daily' | 'weekly' | 'monthly',
       priority: page.priority,
@@ -65,7 +77,7 @@ function generateLocaleEntries(locale: Locale, lastModified: Date): MetadataRout
   const tools = getAllTools();
   for (const tool of tools) {
     entries.push({
-      url: `${siteConfig.url}/${locale}/tools/${tool.slug}`,
+      url: absoluteUrl(`/${locale}/tools/${tool.slug}`),
       lastModified,
       changeFrequency: CHANGE_FREQUENCY.toolPage,
       priority: PRIORITY.toolPage,
