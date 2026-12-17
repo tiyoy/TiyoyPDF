@@ -334,22 +334,24 @@ TiyoyPDF is configured for static export (`output: 'export'`), which means it ca
    All static files will be generated in the `out` directory.
 
 2. **Deploy to your preferred platform:**
-   - **Vercel** (Recommended): `vercel --prod`
+   - **Cloudflare (Recommended)**: `wrangler deploy` — live at https://tiyoypdf.tiyoy060.workers.dev
    - **Netlify**: `netlify deploy --prod --dir=out`
    - **GitHub Pages**: Push to `main` branch (uses GitHub Actions)
-   - **Cloudflare Pages**: `wrangler pages deploy out`
    - **Docker + Nginx**: `docker compose --profile prod up --build`
 
 ### Deployment Files Included
 
 | File | Platform |
 |------|----------|
-| `vercel.json` | Vercel |
+| `wrangler.jsonc` | Cloudflare Workers static assets |
+| `public/_headers` | Cloudflare / Netlify (security + cache headers) |
+| `public/_redirects` | Cloudflare (viewer rewrites) |
 | `netlify.toml` | Netlify |
 | `.github/workflows/deploy.yml` | GitHub Pages |
-| `public/_headers` | Cloudflare Pages / Netlify |
 | `docker-compose.yml` + `nginx.conf` | Docker / Self-hosted |
 | `.htaccess` | Apache |
+
+> Vercel deployment has been retired. `vercel.json` is kept only for reference.
 
 ### Important Notes
 - **Headers Configuration**: Security and caching headers are pre-configured in all deployment files.

@@ -1,10 +1,14 @@
 /**
  * Site configuration
  */
+const siteUrl = (
+  process.env.NEXT_PUBLIC_SITE_URL || 'https://tiyoypdf.tiyoy060.workers.dev'
+).replace(/\/$/, '');
+
 export const siteConfig = {
   name: 'TiyoyPDF',
   description: 'Professional PDF Tools - Free, Private & Browser-Based. Merge, split, compress, convert, and edit PDF files online without uploading to servers.',
-  url: 'https://tiyoypdf.example.com',
+  url: siteUrl,
   ogImage: '/images/og-image.png',
   links: {},
   creator: 'TiyoyPDF Team',
