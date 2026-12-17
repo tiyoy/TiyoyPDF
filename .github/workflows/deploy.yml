@@ -44,11 +44,10 @@ jobs:
           node-version: '22'
           cache: 'npm'
 
-      # Setup GitHub Pages (enablement: true auto-enables Pages on first run)
+      # Setup GitHub Pages (Pages already enabled manually; enablement: true
+      # fails because GITHUB_TOKEN cannot create the Pages site)
       - name: Setup Pages
         uses: actions/configure-pages@v4
-        with:
-          enablement: true
 
       # Restore cache for faster builds
       - name: Restore cache
