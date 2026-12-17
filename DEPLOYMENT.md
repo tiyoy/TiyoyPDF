@@ -149,6 +149,13 @@ The `.github/workflows/deploy.yml` workflow handles automatic deployment.
 
 ### 4. Cloudflare Pages
 
+> ⚠️ **Create a Pages project, not a Worker.** This app is `output: 'export'`
+> (there is no Next.js server). If the project is created as a Worker, Wrangler
+> auto-runs the OpenNext migration and `opennextjs-cloudflare build` fails with
+> `ENOENT: .next/standalone/.next/server/pages-manifest.json`, because a static
+> export has no standalone server. Use **Workers & Pages → Create → Pages** and
+> leave the deploy command empty.
+
 TiyoyPDF uses a custom asset chunking mechanism to bypass the 25 MiB file size limit on Cloudflare Pages. Large LibreOffice WASM files are automatically split into ~20MB chunks during the build process and reassembled on the client side.
 
 **Automatic Deployment:**
