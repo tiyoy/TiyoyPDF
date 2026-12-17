@@ -147,41 +147,56 @@ The `.github/workflows/deploy.yml` workflow handles automatic deployment.
 
 ---
 
-### 4. Cloudflare Pages
+### 4. Cloudflare Pages / Workers Static Assets
 
-> ⚠️ **Create a Pages project, not a Worker.** This app is `output: 'export'`
-> (there is no Next.js server). If the project is created as a Worker, Wrangler
-> auto-runs the OpenNext migration and `opennextjs-cloudflare build` fails with
-> `ENOENT: .next/standalone/.next/server/pages-manifest.json`, because a static
-> export has no standalone server. Use **Workers & Pages → Create → Pages** and
-> leave the deploy command empty.
+> ⚠️ **Do not deploy this app with OpenNext.** It is `output: 'export'`, so there
+> is no Next.js server. If Cloudflare runs `opennextjs-cloudflare build` it fails
+> with `ENOENT: .next/standalone/.next/server/pages-manifest.json`. The
+> `wrangler.jsonc` in this repo pins the deployment to **static assets in
+> `out/`**, which prevents Wrangler's automatic OpenNext migration.
 
-TiyoyPDF uses a custom asset chunking mechanism to bypass the 25 MiB file size limit on Cloudflare Pages. Large LibreOffice WASM files are automatically split into ~20MB chunks during the build process and reassembled on the client side.
+Current Cloudflare dashboards no longer show a separate "Pages" tab: **Create →
+Import a Git repository** creates a Worker (Workers Builds) and requires a deploy
+command. That flow is fine for this project as long as `wrangler.jsonc` exists:
 
-**Automatic Deployment:**
-1. Connect repository in [Cloudflare Pages](https://pages.cloudflare.com)
-2. Build settings:
-   - Build command: `npm run build`
-   - Build output directory: `out`
-   - Node version: 22 (`NODE_VERSION=22`)
-3. No custom domain is required; the project is reachable at
-   `https://<project>.pages.dev`.
+- Build command: `npm run build`
+- Build output directory: `out`
+- Deploy command: `npx wrangler deploy`
+- Environment variable: `NODE_VERSION=22`
+- URL: `https://<project>.<subdomain>.workers.dev` (no custom domain required)
+
+Pages is still available if preferred, but it must be created outside that
+"Create" flow, for example via CLI:
+
+```bash
+npm run build
+npx wrangler pages project create tiyoypdf
+npx wrangler pages deploy out
+```
+
+TiyoyPDF uses a custom asset chunking mechanism to bypass the 25 MiB file size limit on Cloudflare. Large LibreOffice WASM files are automatically split into ~20MB chunks during the build process and reassembled on the client side.
+
+**Automatic Deployment (Workers Builds):**
+1. Connect the repository in Cloudflare → **Create** → **Import a Git repository**.
+2. Keep the generated settings and replace them with the values above.
+3. `wrangler.jsonc` serves `out/` as static assets with `_headers`/`_redirects`
+   support and `404.html` handling.
 
 **Manual Deployment:**
 ```bash
 npm install -g wrangler
 npm run build
-wrangler pages deploy out
+wrangler deploy
 ```
 
 #### Migrating from Vercel (recommended for this project)
 
 Vercel bills storage for every retained deployment (~1.45 GB each), while
-Cloudflare Pages does not bill deployment storage. The static export already
-fits Cloudflare's limits: check the numbers in every build log:
+Cloudflare's static hosting does not bill deployment storage. The static export
+already fits Cloudflare's limits: check the numbers in every build log:
 
 ```
-[cf-limits] 6524 files · 1456MB total (limits: 20000 files, 25MiB/file)
+[cf-limits] 6564 files · 1478MB total (limits: 20000 files, 25MiB/file)
 ```
 
 `scripts/check-cloudflare-limits.mjs` runs in `postbuild` and fails the build
@@ -190,8 +205,9 @@ on Cloudflare (`CF_PAGES=1`) if a file exceeds 25 MiB or the deployment exceeds
 
 Migration steps:
 
-1. Cloudflare dashboard → **Workers & Pages** → **Create** → **Pages** →
-   **Connect to Git** → pick this repository.
+1. Cloudflare dashboard → **Workers & Pages** → **Create** → **Import a Git
+   repository** → pick this repository (or create a Pages project via CLI as
+   shown above).
 2. Framework preset: **Next.js (Static HTML Export)**. Build command
    `npm run build`, output directory `out`, environment variable
    `NODE_VERSION=22`.
