@@ -1,10 +1,12 @@
-# Cache Control Headers for Static Assets
-# Requirements: 8.5 - Configure caching headers
-# 
-# This file is used by Netlify and Cloudflare Pages
-# For other platforms, configure headers in their respective config files
+# Headers for Cloudflare Workers Static Assets and Netlify.
+#
+# Workers merges every matching rule and joins repeated header values with
+# commas. For Cache-Control that produces conflicting directives (for example
+# `max-age=31536000, max-age=0`), and RFC 9111 makes the first `max-age` win.
+# Therefore: security headers live only in `/*`, and each response must get
+# Cache-Control from exactly one rule.
 
-# Default headers for all pages
+# Default headers for every response
 /*
   X-Content-Type-Options: nosniff
   X-Frame-Options: SAMEORIGIN
@@ -16,123 +18,36 @@
   Cross-Origin-Embedder-Policy: require-corp
   Cross-Origin-Resource-Policy: cross-origin
 
-# HTML pages - no cache, always revalidate
+# HTML pages - always revalidate
 /*.html
   Cache-Control: public, max-age=0, must-revalidate
 
-# JavaScript files - immutable cache (hashed filenames)
-/*.js
-  Cache-Control: public, max-age=31536000, immutable
-
-# CSS files - immutable cache (hashed filenames)
-/*.css
-  Cache-Control: public, max-age=31536000, immutable
-
-# Images - long cache
-/*.png
-  Cache-Control: public, max-age=31536000, immutable
-
-/*.jpg
-  Cache-Control: public, max-age=31536000, immutable
-
-/*.jpeg
-  Cache-Control: public, max-age=31536000, immutable
-
-/*.gif
-  Cache-Control: public, max-age=31536000, immutable
-
-/*.svg
-  Cache-Control: public, max-age=31536000, immutable
-
-/*.webp
-  Cache-Control: public, max-age=31536000, immutable
-
-/*.avif
-  Cache-Control: public, max-age=31536000, immutable
-
-/*.ico
-  Cache-Control: public, max-age=31536000, immutable
-
-# Fonts - long cache
-/*.woff
-  Cache-Control: public, max-age=31536000, immutable
-
-/*.woff2
-  Cache-Control: public, max-age=31536000, immutable
-
-/*.ttf
-  Cache-Control: public, max-age=31536000, immutable
-
-/*.eot
-  Cache-Control: public, max-age=31536000, immutable
-
-# PDF.js and worker files
-/workers/*
-  Cache-Control: public, max-age=0, must-revalidate
-  Cross-Origin-Resource-Policy: cross-origin
-
-/pdfjs-viewer/*
-  Cache-Control: public, max-age=31536000, immutable
-  Cross-Origin-Resource-Policy: cross-origin
-
-/pdfjs-annotation-viewer/*
-  Cache-Control: public, max-age=31536000, immutable
-  Cross-Origin-Resource-Policy: cross-origin
-
-# Next.js hashed assets
+# Next.js hashed chunks (immutable)
 /_next/static/*
   Cache-Control: public, max-age=31536000, immutable
-  Cross-Origin-Resource-Policy: cross-origin
 
-# Fonts (self-hosted)
+# Self-hosted fonts (immutable)
 /fonts/*
   Cache-Control: public, max-age=31536000, immutable
-  Cross-Origin-Resource-Policy: cross-origin
 
-# Pyodide / PyMuPDF assets are cached by the service worker, keep them
-# revalidating so a new build is picked up.
-/pymupdf-wasm/*
-  Cache-Control: public, max-age=0, must-revalidate
-  Cross-Origin-Resource-Policy: cross-origin
-
-# JSON files (translations, etc.)
-/*.json
-  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
-
-# WASM files
-/*.wasm
-  Cache-Control: public, max-age=31536000, immutable
-  Content-Type: application/wasm
-
-# LibreOffice WASM data files
-/libreoffice-wasm/soffice.wasm.gz
-  Cache-Control: public, max-age=31536000, immutable
-  Content-Type: application/wasm
-  Content-Encoding: gzip
-  Cross-Origin-Opener-Policy: same-origin
-  Cross-Origin-Embedder-Policy: require-corp
-  Cross-Origin-Resource-Policy: cross-origin
-
-/libreoffice-wasm/soffice.data.gz
-  Cache-Control: public, max-age=31536000, immutable
-  Content-Type: application/octet-stream
-  Content-Encoding: gzip
-  Cross-Origin-Opener-Policy: same-origin
-  Cross-Origin-Embedder-Policy: require-corp
-  Cross-Origin-Resource-Policy: cross-origin
-
+# LibreOffice WASM chunks/data - versioned with ?v= in the client
 /libreoffice-wasm/*
   Cache-Control: public, max-age=31536000, immutable
-  Cross-Origin-Opener-Policy: same-origin
-  Cross-Origin-Embedder-Policy: require-corp
-  Cross-Origin-Resource-Policy: cross-origin
 
-# MJS files (ES Modules) - must have correct MIME type
+# Engines that can change between deployments - must revalidate
+/pymupdf-wasm/*
+  Cache-Control: public, max-age=0, must-revalidate
+
+/workers/*
+  Cache-Control: public, max-age=0, must-revalidate
+
+/sw.js
+  Cache-Control: public, max-age=0, must-revalidate
+
+# MIME types (Workers also infers these from the extension). These rules set
+# Content-Type only, so they never conflict with the Cache-Control rules above.
+/*.wasm
+  Content-Type: application/wasm
+
 /*.mjs
-  Cache-Control: public, max-age=31536000, immutable
-  Content-Type: application/javascript
-
-# PDF.js viewer MJS files
-/pdfjs-viewer/*.mjs
-  Cache-Control: public, max-age=31536000, immutable
   Content-Type: application/javascript

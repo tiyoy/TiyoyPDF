@@ -174,6 +174,16 @@ Node version is configured in **Settings → Build → Build variables and secre
 (not on the Create screen): add `NODE_VERSION = 22`. `NEXT_PUBLIC_*` variables
 also go there if needed at build time.
 
+> **Header rules on Workers are merged.** Every matching `_headers` rule applies,
+> and repeated header names are joined with commas. Two rules that both set
+> `Cache-Control` therefore produce `max-age=31536000, ..., max-age=0`, and RFC
+> 9111 makes the first `max-age` win. That is why `public/_headers` keeps
+> security headers only in `/*` and lets exactly one rule set `Cache-Control` per
+> path. Keep it that way when editing.
+>
+> Workers also redirects `*.html` to the clean URL automatically (307 → 200), so
+> the viewer entries in `public/_redirects` are only a fallback.
+
 Pages is still available if preferred, but it must be created outside that
 "Create" flow, for example via CLI:
 
