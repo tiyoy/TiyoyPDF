@@ -31,111 +31,16 @@ The static output will be in the `out/` directory.
 
 ## 🚀 Deployment Options
 
-### 1. Vercel (retired — kept for reference)
+> **Production target:** Cloudflare Workers static assets (section 2). Vercel and
+> Netlify were retired after the move to Cloudflare, so `vercel.json`,
+> `netlify.toml`, and the Vercel deployment-pruning script no longer exist in this
+> repository. `public/_headers` and `public/_redirects` remain Netlify-compatible
+> if you ever need that platform.
 
-> **This project is deployed on Cloudflare now.** The Vercel project has been
-> deleted, so the `VERCEL_*` GitHub Actions secrets and the
-> `vercel-prune.yml` workflow are no longer needed. Revoke the API token at
-> https://vercel.com/account/tokens and remove the repository secrets under
-> GitHub → Settings → Secrets and variables → Actions. This section documents
-> the previous setup and the storage problem it caused.
-
-**Automatic Deployment:**
-1. Push your code to GitHub
-2. Import project in [Vercel](https://vercel.com)
-3. Vercel auto-detects Next.js and deploys
-
-**Manual Deployment:**
-```bash
-npm install -g vercel
-vercel --prod
-```
-
-Configuration is already set in `vercel.json` with:
-- Security headers (X-Content-Type-Options, X-Frame-Options, etc.)
-- Cross-Origin isolation headers (COOP/COEP/CORP) for SharedArrayBuffer support
-- Cache headers for static assets
-- WASM MIME type configuration
-
-#### Deployment storage (why it grows on every push)
-
-Vercel stores a **complete copy of the build output for every deployment**, and
-all of them count against the project's deployment storage. This project is a
-static export of 18 locales × ~133 tool pages, so one build produces ~1.45 GB of
-files. Seven deployments therefore reach roughly 9.5 GB.
-
-There is no setting that makes Vercel share files between deployments, so the
-storage is kept under control with three things:
-
-1. **Smaller output.** `postbuild` drops the redundant LibreOffice `.gz`
-   copies and the `*.map` source maps from `out/`, and prints a size report
-   (`[clean-output] Deployment output: …`) so regressions are visible.
-2. **Pruning old deployments.** Delete the oldest deployments after each
-   release, keeping only the newest ones.
-3. **Daily pruning.** With ~1.45 GB per deployment, even a kept deployment is
-   expensive; the workflow runs daily instead of weekly.
-
-Run the pruning script manually:
-
-```bash
-# Dry run: shows what would be deleted
-VERCEL_TOKEN=... VERCEL_PROJECT_ID=... npm run deploy:prune
-
-# Keep only the 2 newest deployments (≈3 GB after cleanup)
-VERCEL_TOKEN=... VERCEL_PROJECT_ID=... npm run deploy:prune -- --keep=2 --yes
-```
-
-Environment variables:
-
-| Variable | Required | Description |
-|---|---|---|
-| `VERCEL_TOKEN` | yes | Token from https://vercel.com/account/tokens |
-| `VERCEL_PROJECT_ID` | yes | Project Settings → General → Project ID |
-| `VERCEL_TEAM_ID` | for teams | Team Settings → Team ID |
-| `VERCEL_PROJECT` | alternative | Project name, used when the ID is not set |
-
-For automatic pruning, add `VERCEL_TOKEN`, `VERCEL_PROJECT_ID` and (for teams)
-`VERCEL_TEAM_ID` as GitHub Actions secrets. The `vercel-prune.yml` workflow then
-runs **daily** and can also be triggered manually (`keep` = number of deployments
-to retain, `apply` = `yes` to delete).
-
-> ⚠️ Deleting a deployment also removes its preview URL and its build files, so
-> it can no longer be rolled back to or promoted. Old deployments are deleted
-> oldest-first; the newest `keep` deployments (including the current production
-> one) are never touched.
-
-> 💡 **Alternative hosting.** Vercel's per-deployment storage model is a poor fit
-> for a ~1.4 GB static export. Cloudflare Pages does not bill deployment storage
-> (20,000 files per deployment, 25 MB per file — already handled by
-> `scripts/chunk-assets.mjs`) and Netlify has no per-deployment storage quota.
-> If reducing the build below Vercel's limit is not enough, serving the same
-> `out/` from Cloudflare Pages removes the storage problem entirely.
-
-> 💡 If storage is still too high with a small `keep` value, the largest
-> remaining contributor is the per-page payload: the root locale layout passes
-> the entire `messages/<locale>.json` catalog to `NextIntlClientProvider`, so
-> every page embeds it twice (HTML + `.txt` RSC payload). Splitting messages per
-> route is the next size optimization.
 
 ---
 
-### 2. Netlify
-
-**Automatic Deployment:**
-1. Push your code to GitHub
-2. Import project in [Netlify](https://netlify.com)
-3. Build settings are auto-detected from `netlify.toml`
-
-**Manual Deployment:**
-```bash
-npm install -g netlify-cli
-npm run build
-netlify deploy --prod --dir=out
-```
-
----
-
-### 3. GitHub Pages (manual fallback)
+### 1. GitHub Pages (manual fallback)
 
 > ⚠️ **Limitation:** GitHub Pages does **not** support custom response headers. This means `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy` headers cannot be set, so `SharedArrayBuffer` will be unavailable. **Document conversion tools (Word/Excel/PPT/RTF to PDF) that rely on LibreOffice WASM will not work on GitHub Pages.** All other PDF tools (merge, split, compress, etc.) work fine. Production runs on Cloudflare Workers; GitHub Pages is kept only as a manual fallback.
 
@@ -148,11 +53,10 @@ deploys via Cloudflare), so it never competes with the Worker deployment.
 
 ---
 
-### 4. Cloudflare Pages / Workers Static Assets
+### 2. Cloudflare Workers (production)
 
-> ⚠️ **Do not deploy this app with OpenNext.** It is `output: 'export'`, so there
-> is no Next.js server. If Cloudflare runs `opennextjs-cloudflare build` it fails
-> with `ENOENT: .next/standalone/.next/server/pages-manifest.json`. The
+> Launch this app as **Workers static assets**, not with OpenNext. It is
+> `output: 'export'`, so there is no Next.js server.
 > `wrangler.jsonc` in this repo pins the deployment to **static assets in
 > `out/`**, which prevents Wrangler's automatic OpenNext migration.
 
@@ -209,61 +113,35 @@ npm run build
 wrangler deploy
 ```
 
-#### Migrating from Vercel (recommended for this project)
+#### Post-deploy verification
 
-Vercel bills storage for every retained deployment (~1.45 GB each), while
-Cloudflare's static hosting does not bill deployment storage. The static export
-already fits Cloudflare's limits: check the numbers in every build log:
+Every build log prints the Cloudflare budget and the output size:
 
 ```
+[clean-output] Deployment output: 1478MB total
 [cf-limits] 6564 files · 1478MB total (limits: 20000 files, 25MiB/file)
 ```
 
-`scripts/check-cloudflare-limits.mjs` runs in `postbuild` and fails the build
-on Cloudflare (`CF_PAGES=1`) if a file exceeds 25 MiB or the deployment exceeds
-20,000 files.
+`scripts/check-cloudflare-limits.mjs` fails the build on Cloudflare
+(`CF_PAGES=1`) if a file exceeds 25 MiB or the deployment exceeds 20,000 files.
 
-Migration steps:
+After a deploy, verify:
 
-1. Cloudflare dashboard → **Workers & Pages** → **Create** → **Import a Git
-   repository** → pick this repository (or create a Pages project via CLI as
-   shown above).
-2. Framework preset: **Next.js (Static HTML Export)**. Build command
-   `npm run build`, output directory `out`, environment variable
-   `NODE_VERSION=22`.
-3. **Hentikan deployment baru di Vercel** selama masa uji: Project Settings →
-   Git → **Disconnect**. Deployment yang sudah ada tetap online, tetapi
-   storage berhenti bertambah.
-4. Deploy ke Cloudflare, lalu verifikasi sebelum menyentuh Vercel:
-   - [ ] `/en/tools/merge-pdf/` dan beberapa locale lain (18 locale) terbuka.
-   - [ ] `crossOriginIsolated === true` di console (header COOP/COEP dari `_headers`).
-   - [ ] Konversi Word → PDF (LibreOffice WASM) berjalan.
-   - [ ] Tool berbasis PyMuPDF (compress, deskew, PDF/A) berjalan.
-   - [ ] `/libreoffice-wasm/soffice.wasm.bin.manifest.json` dan `.part_0` → 200.
-   - [ ] `Content-Type: application/wasm` untuk file `.wasm`.
-   - [ ] `/pdfjs-viewer/viewer.html` dan `/pdfjs-annotation-viewer/web/viewer.html`
-         (rewrite dari `public/_redirects`).
-   - [ ] PWA/service worker mendaftar.
-5. Setelah stabil beberapa hari, hapus project Vercel (Project Settings →
-   Advanced → Delete Project). Ini juga menghapus seluruh deployment lama,
-   sehingga deployment storage langsung menjadi 0.
-6. Bersihkan sisa konfigurasi Vercel:
-   - Hapus secret `VERCEL_TOKEN`, `VERCEL_PROJECT_ID`, `VERCEL_TEAM_ID` di
-     GitHub (Settings → Secrets and variables → Actions).
-   - Hapus `.github/workflows/vercel-prune.yml` (tidak diperlukan lagi).
-   - `vercel.json` boleh dibiarkan sebagai referensi, atau dihapus.
+- [ ] `/en/tools/merge-pdf/` and other locales (18 total) load.
+- [ ] `crossOriginIsolated === true` in the console (COOP/COEP from `_headers`).
+- [ ] Word → PDF conversion (LibreOffice WASM) produces a file.
+- [ ] PyMuPDF tools (compress, deskew, PDF/A) work.
+- [ ] `/libreoffice-wasm/soffice.wasm.bin.manifest.json` and `.part_0` return 200.
+- [ ] `.wasm` responses use `Content-Type: application/wasm`.
+- [ ] `/pdfjs-viewer/viewer.html` and `/pdfjs-annotation-viewer/web/viewer.html` resolve.
+- [ ] The PWA/service worker registers.
 
-> ⚠️ URL `*.vercel.app` akan mati setelah project dihapus. Tanpa custom domain,
-> alamat baru adalah `https://<project>.pages.dev`; perbarui tautan/README yang
-> masih menunjuk ke Vercel.
-
-> 💡 Preview deployment Cloudflare juga memakai kuota build (500 build/bulan).
-> Matikan preview untuk branch yang tidak perlu di **Settings → Builds &
-> deployments → Preview deployments**.
+> 💡 Preview builds count against the 500 builds/month quota. Disable previews
+> for branches you do not need in **Settings → Builds & deployments**.
 
 ---
 
-### 5. Docker + Nginx (Self-hosted)
+### 3. Docker + Nginx (Self-hosted)
 
 The project includes `docker-compose.yml` and `nginx.conf` for containerized deployment.
 
@@ -286,7 +164,7 @@ docker compose down
 
 ---
 
-### 6. Nginx (Self-hosted without Docker)
+### 4. Nginx (Self-hosted without Docker)
 
 ```bash
 # Build the site
@@ -375,7 +253,7 @@ server {
 
 ---
 
-### 7. Apache (Self-hosted)
+### 5. Apache (Self-hosted)
 
 ```bash
 # Build the site
@@ -418,7 +296,7 @@ Header set Cross-Origin-Resource-Policy "cross-origin"
 
 ---
 
-### 8. AWS S3 + CloudFront
+### 6. AWS S3 + CloudFront
 
 ```bash
 # Build the site
@@ -446,7 +324,7 @@ Attach this policy to your CloudFront distribution's behavior settings.
 
 ---
 
-### 9. Firebase Hosting
+### 7. Firebase Hosting
 
 ```bash
 # Install Firebase CLI
@@ -523,7 +401,7 @@ Configure `firebase.json`:
 
 ---
 
-### 10. Quick Local Preview
+### 8. Quick Local Preview
 
 After building, you can preview the static site locally:
 
@@ -598,15 +476,12 @@ Update your workflow to include the environment variable in the build step:
 
 ## 📝 Custom Domain Setup
 
-### Vercel
-1. Go to Project Settings → Domains
-2. Add your custom domain
-3. Update DNS records as instructed
-
-### Netlify
-1. Go to Site Settings → Domain Management
-2. Add custom domain
-3. Update DNS records
+### Cloudflare Workers (production)
+1. Worker → **Settings → Domains & Routes → Add custom domain**
+2. Add your domain (the zone must be on Cloudflare)
+3. After the domain is active, set the build variable
+   `NEXT_PUBLIC_SITE_URL=https://your-domain.com` and redeploy so canonical,
+   Open Graph, and `sitemap.xml` switch to the new URL
 
 ### GitHub Pages
 1. Add `CNAME` file to `public/` directory with your domain
@@ -616,11 +491,6 @@ Update your workflow to include the environment variable in the build step:
    Name: www (or @)
    Value: your-username.github.io
    ```
-
-### Cloudflare Pages
-1. Go to Custom Domains
-2. Add your domain
-3. DNS is automatically configured if using Cloudflare DNS
 
 ---
 
@@ -706,8 +576,7 @@ The converter requests **uncompressed paths** (`soffice.wasm`, `soffice.data`). 
 |---|---|
 | **Next.js Dev** | Serves `soffice.wasm` from `public/` with `Content-Type: application/wasm` |
 | **Nginx (Docker)** | `gzip_static on` auto-detects `soffice.wasm.gz` alongside `soffice.wasm`, serves compressed version with `Content-Encoding: gzip` and correct `Content-Type: application/wasm` |
-| **Vercel / Netlify** | Serves the decompressed `soffice.wasm` from `out/`, applies CDN-level compression |
-| **Cloudflare Pages** | Same as Vercel/Netlify, with `_headers` file for COOP/COEP |
+| **Cloudflare Workers (production)** | Serves the decompressed `soffice.wasm` from `out/`, applies CDN-level compression; `_headers` provides COOP/COEP |
 | **Apache** | `mod_deflate` compresses on-the-fly, `AddType application/wasm .wasm` sets MIME type |
 
 ### Required Headers
@@ -719,7 +588,7 @@ Cross-Origin-Embedder-Policy: require-corp
 Cross-Origin-Resource-Policy: cross-origin
 ```
 
-These are pre-configured in all deployment files (`vercel.json`, `netlify.toml`, `_headers`, `nginx.conf`, `.htaccess`, `middleware.ts`).
+These are pre-configured in all deployment files (`public/_headers`, `nginx.conf`, `.htaccess`, `middleware.ts`).
 
 ---
 
@@ -803,9 +672,8 @@ Production deploys automatically from **Cloudflare Workers Builds** on push to
   there, because GitHub Pages cannot send COOP/COEP headers).
 - **`docker-publish.yml`** — publishes Docker images on version tags or manual
   runs only.
-- **Netlify configuration** (`netlify.toml`), **Docker Compose**
-  (`docker-compose.yml`) + Nginx (`nginx.conf`), and `.htaccess` remain as
-  alternative self-hosted setups. `vercel.json` is kept for reference only.
+- **Docker Compose** (`docker-compose.yml`), Nginx (`nginx.conf`), and
+  `.htaccess` remain as alternative self-hosted setups.
 
 Create a version tag to cut desktop binaries, Docker images, and a release:
 
@@ -818,10 +686,8 @@ git tag v1.0.0 && git push origin v1.0.0
 ## 📚 Additional Resources
 
 - [Next.js Static Export Docs](https://nextjs.org/docs/app/building-your-application/deploying/static-exports)
-- [Vercel Deployment](https://vercel.com/docs)
-- [Netlify Deployment](https://docs.netlify.com)
+- [Cloudflare Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/)
 - [GitHub Pages](https://docs.github.com/en/pages)
-- [Cloudflare Pages](https://developers.cloudflare.com/pages)
 - [Firebase Hosting](https://firebase.google.com/docs/hosting)
 
 ---

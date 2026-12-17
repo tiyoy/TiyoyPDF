@@ -1,4 +1,6 @@
-# Cloudflare Pages rewrites (equivalent to the `rewrites` in vercel.json).
+# Cloudflare / Netlify rewrites: serve the viewer directory for the legacy
+# `viewer.html` URLs. Workers also normalizes `*.html` to the clean URL (307),
+# so this is a fallback.
 #
 # `200` means "rewrite": the URL stays the same while the platform serves the
 # directory index. Custom domain is not required for these rules.
